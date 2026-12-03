@@ -1,11 +1,10 @@
 package io.github.kaltsitaiyou.citylink.user;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Objects;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -24,37 +23,25 @@ public class UserService {
     private static final long TOKEN_LIFETIME_SECONDS = 7200;
 
     private final UserMapper userMapper;
-    private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
-    private final String dummyHash;
 
-    // Spring 会把已创建的 Mapper、密码编码器和令牌编码器传进来。
+    // Spring 注入 Mapper 和 JWT 编码器。
     public UserService(UserMapper userMapper,
-                       PasswordEncoder passwordEncoder,
                        JwtEncoder jwtEncoder) {
         this.userMapper = userMapper;
-        this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
-        this.dummyHash = passwordEncoder.encode("unused-password");
     }
 
     public UserProfile register(String username, String password) {
-        // BCrypt 只处理一定长度的输入，因此按 UTF-8 字节数检查。
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "密码不能超过 72 个 UTF-8 字节");
-        }
-
         // 提前检查重名，给用户明确提示。
         if (userMapper.countByUsername(username) > 0) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "用户名已存在");
         }
 
-        // 数据库只保存 BCrypt 摘要，不保存明文密码。
-        String passwordHash = passwordEncoder.encode(password);
+        // 当前仅用于本地阶段验收，按用户要求直接保存明文密码。
         try {
-            userMapper.insertUser(username, passwordHash);
+            userMapper.insertUser(username, password);
         } catch (DuplicateKeyException ex) {
             // 两人同时注册同名时，数据库唯一约束仍会挡住重复记录。
             throw new ResponseStatusException(
@@ -67,14 +54,7 @@ public class UserService {
     public String login(String username, String password) {
         UserAccount account = userMapper.findByUsername(username);
 
-        // 用户名不存在时也做一次密码核对，减少通过响应时间
-        // 猜测“某个用户名是否存在”的可能。
-        String hash = account == null
-                ? dummyHash
-                : account.getPasswordHash();
-
-        boolean passwordCorrect = passwordEncoder.matches(password, hash);
-        if (account == null || !passwordCorrect) {
+        if (account == null || !Objects.equals(password, account.getPassword())) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "用户名或密码错误");
         }
@@ -122,7 +102,7 @@ public class UserService {
     }
 
     private UserProfile toProfile(UserAccount account) {
-        // 接口返回的资料不包含 passwordHash。
+        // 接口返回的资料不包含 password。
         return new UserProfile(
                 account.getId(),
                 account.getUsername(),

@@ -21,17 +21,17 @@ public interface UserMapper {
     @Select("SELECT COUNT(*) FROM app_user WHERE username = #{username}")
     long countByUsername(@Param("username") String username);
 
-    // 保存密码摘要；初始昵称暂时设为用户名。
+    // 当前用于本地验收：保存明文密码；初始昵称暂设为用户名。
     @Insert("""
-        INSERT INTO app_user (username, password_hash, nickname)
-        VALUES (#{username}, #{passwordHash}, #{username})
+        INSERT INTO app_user (username, password, nickname)
+        VALUES (#{username}, #{password}, #{username})
         """)
     int insertUser(@Param("username") String username,
-                   @Param("passwordHash") String passwordHash);
+                   @Param("password") String password);
 
     // 登录时按用户名读取账号；AS 把数据库列名对应到 Java 属性名。
     @Select("""
-        SELECT id, username, password_hash AS passwordHash,
+        SELECT id, username, password,
                nickname, avatar_url AS avatarUrl
         FROM app_user
         WHERE username = #{username}
@@ -40,8 +40,7 @@ public interface UserMapper {
 
     // 根据登录令牌中的用户 ID 查询自己的资料。
     @Select("""
-        SELECT id, username, password_hash AS passwordHash,
-               nickname, avatar_url AS avatarUrl
+        SELECT id, username, nickname, avatar_url AS avatarUrl
         FROM app_user
         WHERE id = #{id}
         """)

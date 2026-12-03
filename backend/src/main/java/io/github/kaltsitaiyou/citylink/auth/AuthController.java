@@ -1,5 +1,6 @@
 package io.github.kaltsitaiyou.citylink.auth;
 
+import io.github.kaltsitaiyou.citylink.api.ApiResponse;
 import io.github.kaltsitaiyou.citylink.user.UserService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -21,22 +22,26 @@ public class AuthController {
         this.userService = userService;
     }
 
-    // POST /api/auth/register：成功时返回 201 和新用户资料。
+    // 注册成功：HTTP 状态为 201，data 中放新用户资料。
     @PostMapping("/register")
-    public ResponseEntity<UserService.UserProfile> register(
+    public ResponseEntity<ApiResponse<UserService.UserProfile>> register(
             @Valid @RequestBody RegisterRequest request) {
+        UserService.UserProfile profile = userService.register(
+                request.username(), request.password());
+
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(userService.register(
-                        request.username(), request.password()));
+                .body(ApiResponse.success(201, "注册成功", profile));
     }
 
-    // POST /api/auth/login：成功时返回 JWT 及有效时长。
+    // 登录成功：HTTP 状态为 200，data 中放令牌信息。
     @PostMapping("/login")
-    public LoginResponse login(
+    public ApiResponse<LoginResponse> login(
             @Valid @RequestBody LoginRequest request) {
         String token = userService.login(
                 request.username(), request.password());
-        return new LoginResponse(token, "Bearer", 7200);
+
+        LoginResponse result = new LoginResponse(token, "Bearer", 7200);
+        return ApiResponse.success(200, "登录成功", result);
     }
 
     public record RegisterRequest(

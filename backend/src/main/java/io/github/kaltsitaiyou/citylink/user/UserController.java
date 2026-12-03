@@ -1,5 +1,6 @@
 package io.github.kaltsitaiyou.citylink.user;
 
+import io.github.kaltsitaiyou.citylink.api.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -20,22 +21,26 @@ public class UserController {
         this.userService = userService;
     }
 
-    // GET /api/users/me：令牌里的 subject 就是用户 ID。
+    // 查询当前登录用户的资料。
     @GetMapping("/me")
-    public UserService.UserProfile me(
+    public ApiResponse<UserService.UserProfile> me(
             @AuthenticationPrincipal Jwt jwt) {
         long id = Long.parseLong(jwt.getSubject());
-        return userService.getProfile(id);
+        return ApiResponse.success(
+                200, "查询成功", userService.getProfile(id));
     }
 
-    // PUT /api/users/me：只修改当前登录用户的昵称和头像地址。
+    // 修改当前登录用户的昵称和头像。
     @PutMapping("/me")
-    public UserService.UserProfile updateMe(
+    public ApiResponse<UserService.UserProfile> updateMe(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateProfileRequest request) {
         long id = Long.parseLong(jwt.getSubject());
-        return userService.updateProfile(
+
+        UserService.UserProfile profile = userService.updateProfile(
                 id, request.nickname(), request.avatarUrl());
+
+        return ApiResponse.success(200, "保存成功", profile);
     }
 
     public record UpdateProfileRequest(
