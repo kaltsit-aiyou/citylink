@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- namespace 必须等于上面的 Java Mapper 接口完整类名。 -->
+<mapper namespace="io.github.kaltsitaiyou.citylink.mapper.MerchantApplicationMapper">
+
+    <!-- 多条查询共用这些列，避免某个查询遗漏审核状态或时间。 -->
+    <sql id="applicationColumns">
+        id,
+        applicant_user_id AS applicantUserId,
+        business_name AS businessName,
+        license_number AS licenseNumber,
+        qualification_url AS qualificationUrl,
+        status,
+        review_note AS reviewNote,
+        reviewer_user_id AS reviewerUserId,
+        created_at AS createdAt,
+        reviewed_at AS reviewedAt
+    </sql>
+
+    <!-- useGeneratedKeys 把自增 ID 放回 Java 对象，便于立即查询新申请。 -->
+    <insert id="insertApplication"
+            useGeneratedKeys="true"
+            keyProperty="id">
+        INSERT INTO merchant_application
+        (applicant_user_id, business_name,
+        license_number, qualification_url)
+        VALUES
+        (#{applicantUserId}, #{businessName},
+        #{licenseNumber}, #{qualificationUrl})
+    </insert>
+
+    <select id="findMine"
+            resultType="io.github.kaltsitaiyou.citylink.entity.MerchantApplication">
+        SELECT <include refid="applicationColumns"/>
+        FROM merchant_application
+        WHERE applicant_user_id = #{userId}
+        ORDER BY id DESC
+    </select>
+
+    <select id="findById"
+            resultType="io.github.kaltsitaiyou.citylink.entity.MerchantApplication">
+        SELECT <include refid="applicationColumns"/>
+        FROM merchant_application
+        WHERE id = #{id}
+    </select>
+
+    <select id="countPending" resultType="long">
+        SELECT COUNT(*)
+        FROM merchant_application
+        WHERE status = 'PENDING'
+    </select>
+
+    <select id="findPendingPage"
+            resultType="io.github.kaltsitaiyou.citylink.entity.MerchantApplication">
+        SELECT <include refid="applicationColumns"/>
+        FROM merchant_application
+        WHERE status = 'PENDING'
+        ORDER BY id
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countMerchantAccount" resultType="long">
+        SELECT COUNT(*)
+        FROM merchant_account
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- WHERE status = 'PENDING' 防止同一申请被重复审核。 -->
+    <update id="finishReview">
+        UPDATE merchant_application
+        SET status = #{status},
+        review_note = #{note},
+        reviewer_user_id = #{reviewerId},
+        reviewed_at = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+
+    <!-- 通过审核后，把申请人登记为商户经营者。 -->
+    <insert id="insertMerchantAccount">
+        INSERT INTO merchant_account
+        (user_id, business_name, license_number, application_id)
+        VALUES
+        (#{application.applicantUserId},
+        #{application.businessName},
+        #{application.licenseNumber},
+        #{application.id})
+    </insert>
+</mapper>

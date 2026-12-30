@@ -1,10 +1,9 @@
 package io.github.kaltsitaiyou.citylink;
 
-import io.github.kaltsitaiyou.citylink.user.UserMapper;
+import io.github.kaltsitaiyou.citylink.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 /*

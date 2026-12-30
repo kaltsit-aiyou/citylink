@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- namespace 与 MerchantManagementMapper 接口的完整类名一致。 -->
+<mapper namespace="io.github.kaltsitaiyou.citylink.mapper.MerchantManagementMapper">
+
+    <!-- 公开字段之外，还取出经营者和状态，映射到 ManagedMerchant。 -->
+    <sql id="managedMerchantColumns">
+        m.id,
+        m.category_id AS categoryId,
+        c.name AS categoryName,
+        m.owner_user_id AS ownerUserId,
+        m.name,
+        m.city,
+        m.address,
+        m.description,
+        m.longitude,
+        m.latitude,
+        m.status
+    </sql>
+
+    <select id="countCategory" resultType="long">
+        SELECT COUNT(*)
+        FROM merchant_category
+        WHERE id = #{categoryId}
+    </select>
+
+    <!-- 不接受请求体指定 ownerUserId 或 status；由 Service 填好再插入。 -->
+    <insert id="insert"
+            useGeneratedKeys="true"
+            keyProperty="id">
+        INSERT INTO merchant
+        (category_id, owner_user_id, name, city,
+        address, description, longitude, latitude, status)
+        VALUES
+        (#{categoryId}, #{ownerUserId}, #{name}, #{city},
+        #{address}, #{description},
+        #{longitude}, #{latitude}, #{status})
+    </insert>
+
+    <select id="findById"
+            resultType="io.github.kaltsitaiyou.citylink.entity.ManagedMerchant">
+        SELECT <include refid="managedMerchantColumns"/>
+        FROM merchant m
+        JOIN merchant_category c ON c.id = m.category_id
+        WHERE m.id = #{id}
+    </select>
+
+    <!-- 草稿和已下架门店也要出现在商户自己的管理列表中。 -->
+    <select id="findMine"
+            resultType="io.github.kaltsitaiyou.citylink.entity.ManagedMerchant">
+        SELECT <include refid="managedMerchantColumns"/>
+        FROM merchant m
+        JOIN merchant_category c ON c.id = m.category_id
+        WHERE m.owner_user_id = #{ownerUserId}
+        ORDER BY m.id DESC
+    </select>
+
+    <!-- 同时比较门店 ID 和经营者 ID，避免只按 ID 修改。 -->
+    <update id="updateOwned">
+        UPDATE merchant
+        SET category_id = #{request.categoryId},
+        name = #{request.name},
+        city = #{request.city},
+        address = #{request.address},
+        description = #{request.description},
+        longitude = #{request.longitude},
+        latitude = #{request.latitude}
+        WHERE id = #{id}
+        AND owner_user_id = #{ownerUserId}
+    </update>
+
+    <!-- 比较旧状态后再写新状态，重复操作不会悄悄成功。 -->
+    <update id="changeStatus">
+        UPDATE merchant
+        SET status = #{newStatus}
+        WHERE id = #{id}
+        AND owner_user_id = #{ownerUserId}
+        AND status = #{expectedStatus}
+    </update>
+</mapper>

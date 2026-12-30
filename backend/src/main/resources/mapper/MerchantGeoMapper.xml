@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.kaltsitaiyou.citylink.mapper.MerchantGeoMapper">
+    <select id="findPublishedIds" resultType="io.github.kaltsitaiyou.citylink.entity.NearbyMerchant">
+        SELECT m.id, m.category_id AS categoryId, c.name AS categoryName,
+               m.name, m.city, m.address, m.description, m.longitude, m.latitude,
+               (SELECT COALESCE(ROUND(AVG(r.rating), 1), 0)
+                FROM merchant_review r WHERE r.merchant_id = m.id) AS averageRating,
+               (SELECT COUNT(*) FROM merchant_review r WHERE r.merchant_id = m.id) AS reviewCount
+        FROM merchant m JOIN merchant_category c ON c.id = m.category_id
+        WHERE m.status = 'PUBLISHED' AND m.city = #{city}
+          AND m.longitude IS NOT NULL AND m.latitude IS NOT NULL
+          AND m.id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <if test="categoryId != null">AND m.category_id = #{categoryId}</if>
+    </select>
+
+    <!-- 经度必须放在 POINT 的第一个参数；过滤和排序都使用米。 -->
+    <select id="nearbyFromDatabase" resultType="io.github.kaltsitaiyou.citylink.entity.NearbyMerchant">
+        SELECT q.* FROM (
+            SELECT m.id, m.category_id AS categoryId, c.name AS categoryName,
+                   m.name, m.city, m.address, m.description, m.longitude, m.latitude,
+                   (SELECT COALESCE(ROUND(AVG(r.rating), 1), 0)
+                    FROM merchant_review r WHERE r.merchant_id = m.id) AS averageRating,
+                   (SELECT COUNT(*) FROM merchant_review r WHERE r.merchant_id = m.id) AS reviewCount,
+                   ST_Distance_Sphere(POINT(m.longitude, m.latitude),
+                                      POINT(#{longitude}, #{latitude})) AS distanceMeters
+            FROM merchant m JOIN merchant_category c ON c.id = m.category_id
+            WHERE m.status = 'PUBLISHED' AND m.city = #{city}
+              AND m.longitude IS NOT NULL AND m.latitude IS NOT NULL
+            <if test="categoryId != null">AND m.category_id = #{categoryId}</if>
+        ) q
+        WHERE q.distanceMeters &lt;= #{radiusMeters}
+        ORDER BY q.distanceMeters, q.id
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+</mapper>

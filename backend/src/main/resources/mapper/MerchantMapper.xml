@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- namespace 必须与 Java 接口的完整类名一致。 -->
+<mapper namespace="io.github.kaltsitaiyou.citylink.mapper.MerchantMapper">
+
+    <!-- id 必须与 Java 方法 countPublished 同名。 -->
+    <select id="countPublished" resultType="long">
+        SELECT COUNT(*)
+        FROM merchant m
+        WHERE m.status = 'PUBLISHED'
+
+        <!-- 传入分类 ID 时才追加分类条件。 -->
+        <if test="categoryId != null">
+            AND m.category_id = #{categoryId}
+        </if>
+
+        <!-- 传入城市时才追加城市条件。 -->
+        <if test="city != null">
+            AND m.city = #{city}
+        </if>
+    </select>
+
+    <!-- 返回 Merchant 对象；列别名对应 Merchant 的 Java 属性名。 -->
+    <select id="findPublishedPage"
+            resultType="io.github.kaltsitaiyou.citylink.entity.Merchant">
+        SELECT m.id,
+        m.category_id AS categoryId,
+        c.name AS categoryName,
+        m.name, m.city, m.address, m.description,
+        m.longitude, m.latitude,
+        (SELECT COALESCE(ROUND(AVG(r.rating), 1), 0)
+         FROM merchant_review r WHERE r.merchant_id = m.id) AS averageRating,
+        (SELECT COUNT(*) FROM merchant_review r WHERE r.merchant_id = m.id) AS reviewCount
+        FROM merchant m
+        JOIN merchant_category c ON c.id = m.category_id
+        WHERE m.status = 'PUBLISHED'
+
+        <if test="categoryId != null">
+            AND m.category_id = #{categoryId}
+        </if>
+
+        <if test="city != null">
+            AND m.city = #{city}
+        </if>
+
+        ORDER BY m.id
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- INSTR 把关键词当普通文本；所有输入均通过 #{...} 绑定。 -->
+    <sql id="searchConditions">
+        WHERE m.status = 'PUBLISHED' AND INSTR(m.name, #{keyword}) > 0
+        <if test="categoryId != null">AND m.category_id = #{categoryId}</if>
+        <if test="city != null">AND m.city = #{city}</if>
+    </sql>
+
+    <select id="countSearch" resultType="long">
+        SELECT COUNT(*) FROM merchant m <include refid="searchConditions"/>
+    </select>
+
+    <select id="search" resultType="io.github.kaltsitaiyou.citylink.entity.Merchant">
+        SELECT m.id, m.category_id AS categoryId, c.name AS categoryName,
+               m.name, m.city, m.address, m.description, m.longitude, m.latitude,
+               (SELECT COALESCE(ROUND(AVG(r.rating), 1), 0)
+                FROM merchant_review r WHERE r.merchant_id = m.id) AS averageRating,
+               (SELECT COUNT(*) FROM merchant_review r WHERE r.merchant_id = m.id) AS reviewCount
+        FROM merchant m JOIN merchant_category c ON c.id = m.category_id
+        <include refid="searchConditions"/>
+        ORDER BY m.id LIMIT #{size} OFFSET #{offset}
+    </select>
+</mapper>

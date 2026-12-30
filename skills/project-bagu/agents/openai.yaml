@@ -1,0 +1,4 @@
+interface:
+  display_name: "从项目学八股"
+  short_description: "对照小林 Coding，从阶段代码讲透底层原理，练习面试追问与复述"
+  default_prompt: "用 $project-bagu 复盘当前项目刚完成阶段的八股，结合真实代码从底层讲透，再带我练习面试追问。"
