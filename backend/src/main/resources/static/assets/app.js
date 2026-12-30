@@ -218,7 +218,6 @@ function validateAuth(username, password) {
     if (state.mode !== 'register') return '';
     if (!/^[A-Za-z0-9_]{3,50}$/.test(username)) return '用户名需要 3～50 个英文字母、数字或下划线。';
     if (password.length < 8 || password.length > 64) return '密码长度需要在 8～64 个字符之间。';
-    if (new TextEncoder().encode(password).length > 72) return '密码过长：不能超过 72 个 UTF-8 字节，请适当缩短。';
     if (password !== $('#confirm-password').value) return '两次输入的密码不一致。';
     return '';
 }
@@ -228,7 +227,7 @@ $('#auth-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (state.busy) return;
 
-    const username = $('#username').value.trim();
+    const username = state.mode === 'register' ? $('#username').value : $('#username').value.trim();
     const password = $('#password').value;
     const error = validateAuth(username, password);
     if (error) return notice('#auth-notice', error);

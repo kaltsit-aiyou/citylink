@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -74,6 +75,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> unexpectedError(
             Exception exception) {
+        // Spring MVC 已确定的客户端错误应保留原状态和 Allow 等响应头。
+        if (exception instanceof ErrorResponse error && error.getStatusCode().is4xxClientError()) {
+            int code = error.getStatusCode().value();
+            String message = switch (code) {
+                case 404 -> "请求的资源不存在";
+                case 405 -> "请求方法不支持";
+                case 415 -> "请求内容类型不支持";
+                default -> "请求不合法";
+            };
+            return ResponseEntity.status(code).headers(error.getHeaders())
+                    .body(ApiResponse.error(code, message));
+        }
         log.error("请求处理失败", exception);
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

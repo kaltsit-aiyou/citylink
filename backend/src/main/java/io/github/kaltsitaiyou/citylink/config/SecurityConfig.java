@@ -67,7 +67,9 @@ public class SecurityConfig {
                         .authenticationEntryPoint(securityJsonHandler)
                         .accessDeniedHandler(securityJsonHandler))
                 .oauth2ResourceServer(oauth2 ->
-                        oauth2.jwt(Customizer.withDefaults()));
+                        oauth2.authenticationEntryPoint(securityJsonHandler)
+                                .accessDeniedHandler(securityJsonHandler)
+                                .jwt(Customizer.withDefaults()));
 
         return http.build();
     }

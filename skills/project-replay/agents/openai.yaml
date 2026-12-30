@@ -1,0 +1,4 @@
+interface:
+  display_name: "项目阶段开发回放"
+  short_description: "按开发顺序讲清每次代码和文件变更、工具用途、验证结果与阶段架构"
+  default_prompt: "请用 $project-replay 从头到尾回放当前阶段的开发，按工作顺序讲清每次改动和工具用途，最后画出阶段总体架构图。"
